@@ -29,15 +29,21 @@ appeared at.
 ## Is the baseline itself correct?
 
 That question decides whether anything else here means anything, so it is checked against published
-figures rather than asserted. The BEIR paper reports Anserini BM25 at **0.665** nDCG@10 on SciFact
-and **0.325** on NFCorpus. This independent implementation:
+figures rather than asserted. [Pyserini](https://castorini.github.io/pyserini/2cr/beir.html)
+publishes BM25 with title and text in one field, which is how this independent implementation
+indexes them. At the same parameters (k1=0.9 b=0.4) the two agree to within 0.003 nDCG@10 on all
+five corpora:
 
-| Corpus | Published Anserini BM25 | This implementation |
-|---|---|---|
-| SciFact | 0.665 | **0.6862** |
-| NFCorpus | 0.325 | **0.3219** |
+| Corpus | Pyserini BM25 (flat) | This implementation, k1=0.9 b=0.4 | Baseline used here, k1=1.2 b=0.75 |
+|---|---:|---:|---:|
+| SciFact | 0.679 | 0.6802 | **0.6862** |
+| NFCorpus | 0.322 | 0.3206 | **0.3219** |
+| ArguAna | 0.397 | 0.3996 | **0.4843** |
+| FiQA | 0.236 | 0.2383 | **0.2497** |
+| SCIDOCS | 0.149 | 0.1505 | **0.1564** |
 
-Within a point on both. The baseline is sound, so the comparisons below are worth reading.
+The last column is Lucene's own defaults, which score higher on every one of these corpora, so it is
+the harder baseline to beat and the one everything below is measured against.
 
 ## Results
 
@@ -90,20 +96,20 @@ SciFact:
 | Chunking | nDCG@10 | Recall@100 |
 |---|---|---|
 | **Whole document (control)** | **0.6862** | **0.9209** |
-| 128-word windows, 32 overlap | 0.6794 | 0.9126 |
-| 3-sentence windows, stride 2 | 0.6578 | 0.9016 |
-| 64-word windows, 16 overlap | 0.6500 | 0.9076 |
+| 128-word windows, 32 overlap | 0.6790 | 0.9159 |
+| 3-sentence windows, stride 2 | 0.6597 | 0.9049 |
+| 64-word windows, 16 overlap | 0.6523 | 0.9059 |
 
 NFCorpus:
 
 | Chunking | nDCG@10 | Recall@100 |
 |---|---|---|
-| **Whole document (control)** | **0.3223** | 0.2464 |
-| 128-word windows, 32 overlap | 0.3164 | 0.2413 |
-| 3-sentence windows, stride 2 | 0.3085 | 0.2429 |
-| 64-word windows, 16 overlap | 0.3076 | 0.2415 |
+| **Whole document (control)** | **0.3223** | **0.2464** |
+| 128-word windows, 32 overlap | 0.3186 | 0.2415 |
+| 64-word windows, 16 overlap | 0.3086 | 0.2415 |
+| 3-sentence windows, stride 2 | 0.3082 | 0.2450 |
 
-**Smaller chunks were monotonically worse, and the popular default was worse than doing nothing.**
+**Every chunking scored below whole documents, and the popular default was worse than doing nothing.**
 That is not a general law; it is what these corpora say. Both are built from abstracts and short
 articles that already sit near a single topic, so splitting them mostly dilutes term statistics and
 splits evidence across passages that then compete with each other. On long, multi-topic documents
@@ -112,6 +118,26 @@ you are in.
 
 Note that chunking also costs query time: pooling chunk scores back to documents roughly doubled
 latency here for no gain.
+
+## One change at a time
+
+The tables above compare whole systems. [`docs/ablations.md`](docs/ablations.md) holds the longer
+list: 257 experiments that each change one thing (a BM25 parameter, the analyzer, a chunk size, an
+encoder, the fusion constant, a reranker and its depth) and measure it against the same baseline on
+all five corpora. Each row carries a 95% interval from a paired bootstrap over the queries, and is
+called better or worse only when that interval excludes zero.
+
+The list is fixed, and every row is published whatever it shows. A few of its settings appear in the
+tables above, so for those the answer was known in advance; the rest were not measured before. A
+[scheduled job](.github/workflows/ablations.yml) works through it on weekdays and commits each
+result as it lands, so the table fills in over the year.
+
+```bash
+python -m rag_ablations.ablation list                      # every experiment, and which are done
+python -m rag_ablations.ablation run scifact-bm25-k1-2.0   # one of them, about 20 seconds
+```
+
+Those commands need a checkout: the ablations are not in the 0.1.0 release on PyPI.
 
 ## Run it
 
@@ -214,14 +240,15 @@ not chase AIA links for missing intermediate certificates, so the stdlib default
 
 ## Limitations
 
-- **Two corpora, both scientific.** SciFact and NFCorpus were chosen because they are small enough
-  to run on a CPU and have published baselines. Conclusions here, especially the chunking result,
-  should not be read as general.
+- **The tables above cover two corpora, both scientific.** SciFact and NFCorpus were chosen because
+  they are small enough to run on a CPU and have published baselines. Conclusions from them,
+  especially the chunking result, should not be read as general. The ablations add arguments, finance
+  posts and paper titles, and are the place to check whether a result holds elsewhere.
 - **No hyperparameter search.** `k1`, `b` and `rrf_k` sit at their published defaults. Tuning them
   against the test set would produce better numbers and worse evidence.
-- **Single run per system.** These retrievers are deterministic, so there is no variance to report,
-  but that also means no confidence intervals on the differences. Small gaps, the 0.0013 between
-  BM25 and BM25-plus-reranking for instance, should be read as ties, not as wins.
+- **No intervals in the tables above.** Small gaps, the 0.0013 between BM25 and BM25-plus-reranking
+  for instance, should be read as ties, not as wins. The ablations do carry intervals, but with 257
+  comparisons about one in twenty would look significant by chance alone.
 - **Dense, hybrid and reranking were run on SciFact only.** The reranked configurations take about
   40 minutes on a laptop CPU, so NFCorpus has the sparse and chunking ablations but not the dense
   ones yet.
