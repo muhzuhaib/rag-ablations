@@ -4,43 +4,43 @@
   "systems": "chunking",
   "documents": 5183,
   "queries": 300,
-  "generated_at": "2026-07-22T01:36:45+00:00",
+  "generated_at": "2026-12-20T18:30:53+00:00",
   "environment": {
-    "python": "3.14.4",
-    "platform": "Windows-11-10.0.26200-SP0"
+    "python": "3.12.10",
+    "platform": "Windows-11-10.0.26300-SP0"
   },
   "results": [
     {
       "system": "BM25 + whole document",
-      "notes": "Control condition \u2014 no chunking",
+      "notes": "Control condition, no chunking",
       "ndcg@10": 0.6861854628538808,
       "recall@100": 0.9208888888888889,
-      "index_seconds": 3.55,
-      "ms_per_query": 2.71
+      "index_seconds": 6.73,
+      "ms_per_query": 1.68
     },
     {
       "system": "BM25 + 128-word windows (32 overlap)",
       "notes": "The size most tutorials default to",
-      "ndcg@10": 0.6793517678304808,
-      "recall@100": 0.9125555555555555,
-      "index_seconds": 2.04,
-      "ms_per_query": 4.31
+      "ndcg@10": 0.6790334451472183,
+      "recall@100": 0.9158888888888889,
+      "index_seconds": 3.87,
+      "ms_per_query": 1.74
     },
     {
       "system": "BM25 + 64-word windows (16 overlap)",
       "notes": "Smaller windows, more precise but more diluted idf",
-      "ndcg@10": 0.650011532830967,
-      "recall@100": 0.9075555555555556,
-      "index_seconds": 2.11,
-      "ms_per_query": 5.99
+      "ndcg@10": 0.6523221663468151,
+      "recall@100": 0.9058888888888889,
+      "index_seconds": 4.2,
+      "ms_per_query": 2.05
     },
     {
       "system": "BM25 + 3-sentence windows (stride 2)",
       "notes": "Sentence-aligned rather than word-count aligned",
-      "ndcg@10": 0.657762921308335,
-      "recall@100": 0.9015555555555554,
-      "index_seconds": 2.44,
-      "ms_per_query": 6.26
+      "ndcg@10": 0.6596915537958175,
+      "recall@100": 0.9048888888888889,
+      "index_seconds": 4.53,
+      "ms_per_query": 2.02
     }
   ]
 }

@@ -103,3 +103,15 @@ def test_pooling_takes_the_best_chunk_not_the_last():
     )
     scores = dict(stage.search("beta"))
     assert scores["d1"] > 0
+
+
+def test_windows_stop_once_the_text_is_covered():
+    # Ten words in windows of eight overlapping by four: the second window
+    # already reaches the end, so a third would only repeat its last two words.
+    text = " ".join(str(i) for i in range(10))
+    assert fixed_window(size=8, overlap=4)(text) == ["0 1 2 3 4 5 6 7", "4 5 6 7 8 9"]
+
+
+def test_sentence_windows_stop_once_the_text_is_covered():
+    text = "One. Two. Three. Four. Five."
+    assert sentences(per_chunk=3, stride=2)(text) == ["One. Two. Three.", "Three. Four. Five."]

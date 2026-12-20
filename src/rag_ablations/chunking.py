@@ -21,6 +21,16 @@ Chunker = Callable[[str], list[str]]
 _SENTENCE = re.compile(r"(?<=[.!?])\s+")
 
 
+def _starts(length: int, size: int, step: int) -> range:
+    """Where each window begins, ending with the first one that reaches the end.
+
+    Stepping on past that point only adds windows that sit inside the previous
+    one. They add no text, and they count the closing words of every document
+    twice in the document frequencies and the average length BM25 scores with.
+    """
+    return range(0, max(length - size, 0) + step, step)
+
+
 def whole_document(text: str) -> list[str]:
     """No chunking: the control condition."""
     return [text]
@@ -43,8 +53,7 @@ def fixed_window(size: int = 128, overlap: int = 32) -> Chunker:
         words = text.split()
         if len(words) <= size:
             return [text]
-        step = size - overlap
-        return [" ".join(words[i : i + size]) for i in range(0, len(words), step) if words[i:i + size]]
+        return [" ".join(words[i : i + size]) for i in _starts(len(words), size, size - overlap)]
 
     return chunk
 
@@ -67,11 +76,7 @@ def sentences(per_chunk: int = 3, stride: int = 2) -> Chunker:
         parts = [s for s in _SENTENCE.split(text) if s.strip()]
         if len(parts) <= per_chunk:
             return [text]
-        return [
-            " ".join(parts[i : i + per_chunk])
-            for i in range(0, len(parts), stride)
-            if parts[i:i + per_chunk]
-        ]
+        return [" ".join(parts[i : i + per_chunk]) for i in _starts(len(parts), per_chunk, stride)]
 
     return chunk
 
