@@ -12,7 +12,7 @@ load-bearing number in this project and it should be readable and tunable
 from __future__ import annotations
 
 import math
-from collections import Counter, defaultdict
+from collections import Counter
 
 import numpy as np
 
@@ -32,29 +32,49 @@ class BM25:
 
     name = "bm25"
 
-    def __init__(self, k1: float = 1.2, b: float = 0.75, *, stem: bool = True) -> None:
+    def __init__(
+        self,
+        k1: float = 1.2,
+        b: float = 0.75,
+        *,
+        stem: bool = True,
+        drop_stopwords: bool = True,
+    ) -> None:
         self.k1 = k1
         self.b = b
         self.stem = stem
+        self.drop_stopwords = drop_stopwords
         self.doc_ids: list[str] = []
-        self._postings: dict[str, list[tuple[int, int]]] = defaultdict(list)
+        self._postings: dict[str, tuple[np.ndarray, np.ndarray]] = {}
         self._doc_len = np.zeros(0)
         self._avg_len = 0.0
         self._idf: dict[str, float] = {}
 
+    def _tokens(self, text: str) -> list[str]:
+        return tokenize(text, stem=self.stem, drop_stopwords=self.drop_stopwords)
+
     def index(self, doc_ids: list[str], texts: list[str]) -> "BM25":
         self.doc_ids = list(doc_ids)
         # Built fresh on every call, so re-indexing replaces the corpus.
-        self._postings = defaultdict(list)
+        postings: dict[str, tuple[list[int], list[int]]] = {}
         lengths = []
         doc_freq: Counter[str] = Counter()
 
         for position, text in enumerate(texts):
-            counts = Counter(tokenize(text, stem=self.stem))
+            counts = Counter(self._tokens(text))
             lengths.append(sum(counts.values()))
             for term, freq in counts.items():
-                self._postings[term].append((position, freq))
+                positions, freqs = postings.setdefault(term, ([], []))
+                positions.append(position)
+                freqs.append(freq)
             doc_freq.update(counts.keys())
+
+        # Arrays rather than lists of pairs: a query scores whole postings at
+        # once, and converting them per query cost more than the arithmetic.
+        self._postings = {
+            term: (np.array(positions, dtype=np.int64), np.array(freqs, dtype=np.float32))
+            for term, (positions, freqs) in postings.items()
+        }
 
         n = len(self.doc_ids)
         self._doc_len = np.array(lengths, dtype=np.float32)
@@ -72,14 +92,12 @@ class BM25:
         scores = np.zeros(len(self.doc_ids), dtype=np.float32)
         norm = self.k1 * (1 - self.b + self.b * self._doc_len / self._avg_len)
 
-        for term in tokenize(query, stem=self.stem):
+        for term in self._tokens(query):
             postings = self._postings.get(term)
-            if not postings:
+            if postings is None:
                 continue
             idf = self._idf[term]
-            positions, freqs = zip(*postings)
-            positions = np.asarray(positions)
-            freqs = np.asarray(freqs, dtype=np.float32)
+            positions, freqs = postings
             scores[positions] += idf * (freqs * (self.k1 + 1)) / (freqs + norm[positions])
 
         top = np.argpartition(-scores, min(k, len(scores) - 1))[:k]

@@ -39,8 +39,18 @@ class Dense:
         batch_size: int = 64,
         cache: bool = True,
         name: str | None = None,
+        query_prefix: str = "",
+        doc_prefix: str = "",
     ) -> None:
+        """``query_prefix`` and ``doc_prefix`` are prepended before encoding.
+
+        Several models are trained with a fixed instruction in front of the
+        text ("query: ", "passage: "). Leaving it out does not fail, it just
+        scores a weaker model under the same name.
+        """
         self.model_name = model_name
+        self.query_prefix = query_prefix
+        self.doc_prefix = doc_prefix
         self.batch_size = batch_size
         self.cache = cache
         self.name = name or model_name.split("/")[-1]
@@ -82,6 +92,8 @@ class Dense:
 
     def index(self, doc_ids: list[str], texts: list[str]) -> "Dense":
         self.doc_ids = list(doc_ids)
+        # Prefixed before the cache key is taken, so the key covers the prefix.
+        texts = [self.doc_prefix + text for text in texts]
 
         path = self._cache_path(texts)
         if self.cache:
@@ -90,7 +102,7 @@ class Dense:
                 self._matrix = cached
                 return self
 
-        self._matrix = self._encode(list(texts))
+        self._matrix = self._encode(texts)
 
         if self.cache:
             self._save_cached(path, self._matrix)
@@ -131,7 +143,7 @@ class Dense:
     def search(self, query: str, k: int = 100) -> list[tuple[str, float]]:
         if not self.doc_ids:
             return []
-        scores = self._matrix @ self._encode([query])[0]
+        scores = self._matrix @ self._encode([self.query_prefix + query])[0]
         k = min(k, len(scores))
         top = np.argpartition(-scores, k - 1)[:k]
         top = top[np.argsort(-scores[top])]

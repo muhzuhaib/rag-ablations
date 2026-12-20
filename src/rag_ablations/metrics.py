@@ -28,14 +28,18 @@ def dcg(gains: Sequence[float]) -> float:
     return sum(gain / math.log2(rank + 2) for rank, gain in enumerate(gains))
 
 
-def ndcg_at_k(qrels: Qrels, run: Run, k: int = 10) -> float:
-    """Normalised DCG at k, averaged over queries that have judgments.
+def ndcg_per_query(qrels: Qrels, run: Run, k: int = 10) -> dict[str, float]:
+    """Normalised DCG at k for each query that has judgments.
+
+    Two systems scored on the same queries are compared query by query, which
+    is what separates a small real difference from noise. The averages alone
+    cannot do that.
 
     Queries with no relevant documents are skipped rather than scored 0, since they
     carry no information and including them just scales every system down by
     the same constant.
     """
-    scores = []
+    scores = {}
     for query_id, judged in qrels.items():
         ideal_gains = sorted((g for g in judged.values() if g > 0), reverse=True)
         if not ideal_gains:
@@ -43,8 +47,14 @@ def ndcg_at_k(qrels: Qrels, run: Run, k: int = 10) -> float:
         retrieved = run.get(query_id, [])[:k]
         actual = dcg([judged.get(doc_id, 0) for doc_id in retrieved])
         ideal = dcg(ideal_gains[:k])
-        scores.append(actual / ideal if ideal else 0.0)
-    return sum(scores) / len(scores) if scores else 0.0
+        scores[query_id] = actual / ideal if ideal else 0.0
+    return scores
+
+
+def ndcg_at_k(qrels: Qrels, run: Run, k: int = 10) -> float:
+    """Normalised DCG at k, averaged over queries that have judgments."""
+    scores = ndcg_per_query(qrels, run, k)
+    return sum(scores.values()) / len(scores) if scores else 0.0
 
 
 def recall_at_k(qrels: Qrels, run: Run, k: int = 100) -> float:

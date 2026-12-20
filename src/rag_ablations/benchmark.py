@@ -148,6 +148,20 @@ class Result:
     extra: dict = field(default_factory=dict)
 
 
+def retrieve(retriever, dataset: corpus.Dataset) -> dict[str, list[str]]:
+    """The top documents for every query, best first."""
+    # One extra when a query can retrieve itself, so dropping that hit still
+    # leaves TOP_K documents to score.
+    depth = TOP_K + 1 if dataset.queries_are_documents else TOP_K
+    run = {}
+    for query_id, text in dataset.queries.items():
+        hits = [doc_id for doc_id, _ in retriever.search(text, k=depth)]
+        if dataset.queries_are_documents:
+            hits = [doc_id for doc_id in hits if doc_id != query_id]
+        run[query_id] = hits[:TOP_K]
+    return run
+
+
 def run_system(system: System, dataset: corpus.Dataset) -> Result:
     doc_ids = [d.doc_id for d in dataset.documents]
     contents = [d.content for d in dataset.documents]
@@ -158,10 +172,7 @@ def run_system(system: System, dataset: corpus.Dataset) -> Result:
     index_seconds = time.perf_counter() - started
 
     started = time.perf_counter()
-    run = {
-        query_id: [doc_id for doc_id, _ in retriever.search(text, k=TOP_K)]
-        for query_id, text in dataset.queries.items()
-    }
+    run = retrieve(retriever, dataset)
     query_seconds = time.perf_counter() - started
 
     return Result(

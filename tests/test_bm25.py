@@ -82,3 +82,10 @@ def test_reindexing_replaces_the_previous_corpus(index):
     index.index(["n1", "n2"], ["plate tectonics", "tectonic plates drift"])
     assert index.search("cat") == []
     assert {doc_id for doc_id, _ in index.search("tectonics")} == {"n1", "n2"}
+
+
+def test_stopwords_can_be_kept():
+    # "the" is in d1 and d4 only, so it is searchable exactly when it is kept.
+    assert BM25().index(list(CORPUS), list(CORPUS.values())).search("the") == []
+    kept = BM25(drop_stopwords=False).index(list(CORPUS), list(CORPUS.values()))
+    assert {doc_id for doc_id, _ in kept.search("the")} == {"d1", "d4"}

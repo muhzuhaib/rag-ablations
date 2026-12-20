@@ -54,3 +54,21 @@ def test_a_cache_of_the_wrong_height_is_not_trusted(dense):
     dense.index(["a", "b"], ["x", "y"])
     assert len(dense.calls) == 1
     assert dense._matrix.shape == (2, 4)
+
+
+def test_prefixes_reach_the_model_and_change_the_cache_key(monkeypatch, tmp_path):
+    # E5 was trained on "query: " and "passage: "; encoding without them
+    # measures a different model from the published one.
+    monkeypatch.setenv(paths.HOME_ENV, str(tmp_path))
+    seen = []
+
+    def encode(texts):
+        seen.extend(texts)
+        return np.eye(len(texts), 4, dtype=np.float32)
+
+    retriever = Dense(query_prefix="query: ", doc_prefix="passage: ")
+    monkeypatch.setattr(retriever, "_encode", encode)
+    retriever.index(["a", "b"], ["x", "y"])
+    retriever.search("z", k=1)
+    assert seen == ["passage: x", "passage: y", "query: z"]
+    assert retriever._cache_path(["passage: x"]) != Dense()._cache_path(["x"])
