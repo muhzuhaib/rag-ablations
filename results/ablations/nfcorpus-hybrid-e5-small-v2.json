@@ -1,0 +1,39 @@
+{
+  "id": "nfcorpus-hybrid-e5-small-v2",
+  "date": "2026-12-21",
+  "family": "hybrid",
+  "dataset": "nfcorpus",
+  "documents": 3633,
+  "queries": 323,
+  "name": "BM25 + e5-small-v2, RRF k=60",
+  "baseline": {
+    "name": "BM25 k1=1.2 b=0.75, stemmed",
+    "ndcg@10": 0.3219021291719738,
+    "recall@100": 0.24642570976437728,
+    "index_seconds": 1.2,
+    "ms_per_query": 0.09
+  },
+  "variant": {
+    "ndcg@10": 0.3499609297425135,
+    "recall@100": 0.3067337704485713,
+    "index_seconds": 424.22,
+    "ms_per_query": 40.59
+  },
+  "delta": 0.028058800570539718,
+  "ci95": [
+    0.016179789839307582,
+    0.04042233518194923
+  ],
+  "verdict": "better",
+  "improved": 123,
+  "hurt": 56,
+  "environment": {
+    "python": "3.13.18",
+    "platform": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.39",
+    "numpy": "2.5.5",
+    "snowballstemmer": "3.2.1",
+    "sentence-transformers": "6.3.0",
+    "transformers": "5.27.1",
+    "torch": "2.16.0+cpu"
+  }
+}
