@@ -11,7 +11,15 @@ difference (paired bootstrap, 10,000 resamples) excludes zero. With this many co
 about one row in twenty would cross that line by chance, so a single surprising row is a
 question and a pattern across corpora is an answer.
 
-**1 of 257 experiments measured:** 1 better, 0 worse, 0 with no clear difference.
+**2 of 257 experiments measured:** 1 better, 1 worse, 0 with no clear difference.
+
+## BM25 parameters
+
+1 of 50 measured: 0 better, 1 worse, 0 with no clear difference.
+
+| Corpus | Variant | nDCG@10 | Baseline | Difference | 95% interval | Recall@100 | ms/query | Verdict |
+|---|---|---:|---:|---:|---|---:|---:|---|
+| FiQA | BM25 b=0.0 | 0.1582 | 0.2497 | -0.0915 | -0.1091 to -0.0743 | 0.4419 | 0.4 | worse |
 
 ## Hybrid fusion
 
