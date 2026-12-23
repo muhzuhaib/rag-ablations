@@ -48,6 +48,9 @@ when nothing in the API changed. A benchmark whose numbers drift quietly is wort
 
 ### Fixed
 
+- Encoders and cross-encoders always run in float32. `gte-small` is published in float16, which a CPU
+  runs about four times slower, so its larger experiments never finished. No published figure moves: every model
+  behind one is stored in float32.
 - A corpus download that times out or drops is tried again, up to four times. It used to fail on the
   first dropped connection.
 - `--check` compared only nDCG@10 against the stored results, so a change that moved Recall@100

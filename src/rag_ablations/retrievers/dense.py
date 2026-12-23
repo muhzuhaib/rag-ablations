@@ -62,7 +62,9 @@ class Dense:
         if self._model is None:
             from sentence_transformers import SentenceTransformer
 
-            self._model = SentenceTransformer(self.model_name, device="cpu")
+            # Some models are published in half precision, which a CPU runs about
+            # four times slower. The weights are the same numbers either way.
+            self._model = SentenceTransformer(self.model_name, device="cpu").float()
         return self._model
 
     def _encode(self, texts: list[str]) -> np.ndarray:

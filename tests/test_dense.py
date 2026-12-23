@@ -3,11 +3,14 @@
 The model is stubbed: what can go wrong here is the cache, not the encoder.
 """
 
+import sys
+import types
+
 import numpy as np
 import pytest
 
 from rag_ablations import paths
-from rag_ablations.retrievers import Dense
+from rag_ablations.retrievers import Dense, Reranked
 
 
 @pytest.fixture
@@ -72,3 +75,27 @@ def test_prefixes_reach_the_model_and_change_the_cache_key(monkeypatch, tmp_path
     retriever.search("z", k=1)
     assert seen == ["passage: x", "passage: y", "query: z"]
     assert retriever._cache_path(["passage: x"]) != Dense()._cache_path(["x"])
+
+
+class HalfPrecision:
+    """Stands in for a model whose weights were published as float16."""
+
+    dtype = "float16"
+
+    def __init__(self, *args, **kwargs):
+        self.model = self
+
+    def float(self):
+        self.dtype = "float32"
+        return self
+
+
+@pytest.mark.parametrize(
+    "library_class, build",
+    [("SentenceTransformer", Dense), ("CrossEncoder", lambda: Reranked(None))],
+)
+def test_models_run_in_float32_whatever_they_were_stored_in(monkeypatch, library_class, build):
+    # Half precision has no fast path on a CPU: gte-small took four times as long.
+    library = types.SimpleNamespace(**{library_class: HalfPrecision})
+    monkeypatch.setitem(sys.modules, "sentence_transformers", library)
+    assert build()._load_model().dtype == "float32"

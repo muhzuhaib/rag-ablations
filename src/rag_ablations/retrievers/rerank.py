@@ -41,7 +41,9 @@ class Reranked:
         if self._model is None:
             from sentence_transformers import CrossEncoder
 
+            # Full precision, for the reason given in dense.py.
             self._model = CrossEncoder(self.model_name, device="cpu")
+            self._model.model.float()
         return self._model
 
     def index(self, doc_ids: list[str], texts: list[str]) -> "Reranked":
