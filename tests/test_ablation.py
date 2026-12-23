@@ -78,9 +78,9 @@ def test_title_experiments_skip_the_corpus_without_titles():
 
 
 def test_the_plan_outlasts_the_schedule():
-    days = (date(2026, 12, 21) + timedelta(n) for n in range(366))
+    days = (ablation.FIRST_DAY + timedelta(n) for n in range(400))
     needed = sum(ablation.quota(day) for day in days)
-    assert needed < len(ablation.plan())
+    assert needed + 30 < len(ablation.plan())
 
 
 # --------------------------------------------------------------- the schedule
@@ -100,9 +100,21 @@ def test_every_attempt_on_one_day_agrees():
     assert len({ablation.quota(MONDAY) for _ in range(5)}) == 1
 
 
-def test_the_schedule_ends():
-    after = [ablation.LAST_DAY + timedelta(n) for n in range(1, 30)]
-    assert sum(ablation.quota(day) for day in after) == 0
+def test_the_schedule_covers_a_year_and_ends():
+    assert ablation.LAST_DAY == date(2027, 12, 31)
+    outside = [ablation.LAST_DAY + timedelta(n) for n in range(1, 30)]
+    outside += [ablation.FIRST_DAY - timedelta(n) for n in range(1, 30)]
+    assert sum(ablation.quota(day) for day in outside) == 0
+
+
+def test_the_corpora_cache_is_used_before_github_drops_it():
+    # GitHub deletes a cache nobody has read for seven days.
+    ran = [
+        ablation.FIRST_DAY + timedelta(n)
+        for n in range((ablation.LAST_DAY - ablation.FIRST_DAY).days + 1)
+        if ablation.quota(ablation.FIRST_DAY + timedelta(n))
+    ]
+    assert max(later - earlier for earlier, later in zip(ran, ran[1:])) < timedelta(7)
 
 
 def test_due_counts_what_already_ran_today(home, monkeypatch):
@@ -123,6 +135,38 @@ def test_pick_skips_finished_and_already_tried(home, monkeypatch):
     (ablation.ablations_dir() / "one.json").write_text('{"id": "one", "date": "2027-01-04"}')
     assert ablation.pick(MONDAY, skip={"two"}).id == "three"
     assert ablation.pick(MONDAY, skip={"two", "three"}) is None
+
+
+def test_a_quick_pick_needs_no_model(home):
+    for n in range(40):
+        choice = ablation.pick(MONDAY + timedelta(n), quick=True)
+        assert choice.family in ablation.QUICK
+
+
+def test_quick_experiments_are_held_back_for_the_days_a_model_fails(home, monkeypatch):
+    quick = [an_experiment(id=f"quick{n}") for n in range(ablation.RESERVE)]
+    slow = [an_experiment(id=f"slow{n}", family="dense") for n in range(3)]
+    monkeypatch.setattr(ablation, "plan", lambda: quick + slow)
+    days = [MONDAY + timedelta(n) for n in range(40)]
+    assert {ablation.pick(day).family for day in days} == {"dense"}
+    # With no model experiment left, the reserve is work like any other.
+    assert ablation.pick(MONDAY, skip={"slow0", "slow1", "slow2"}).family == "bm25"
+
+
+def test_the_tests_the_job_runs_first_do_not_depend_on_its_results(home):
+    # They run before every experiment, so one that fails once most of the plan
+    # is measured would end the schedule for good.
+    ablation.ablations_dir().mkdir(parents=True)
+    for experiment in ablation.plan():
+        if experiment.family in ablation.QUICK:
+            path = ablation.ablations_dir() / f"{experiment.id}.json"
+            path.write_text(json.dumps({"id": experiment.id, "date": "2027-01-04"}))
+    assert ablation.pick(MONDAY, quick=True).family not in ablation.QUICK
+
+
+def test_a_quick_pick_falls_back_to_a_model_when_nothing_quick_is_left(home, monkeypatch):
+    monkeypatch.setattr(ablation, "plan", lambda: [an_experiment(id="slow", family="rerank")])
+    assert ablation.pick(MONDAY, quick=True).id == "slow"
 
 
 # --------------------------------------------------------------- the verdicts

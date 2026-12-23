@@ -68,8 +68,23 @@ VIEWS: dict[str, Callable[[corpus.Document], str]] = {
     "title twice and text": lambda d: f"{d.title}\n\n{d.content}",
 }
 
-# The last weekday the scheduled job runs an experiment.
-LAST_DAY = date(2027, 12, 20)
+# The families that need no model, so nothing has to be downloaded and each one
+# takes a minute or two. RESERVE of them are kept for the days a model fails.
+QUICK = frozenset({"bm25", "analyzer", "fields", "chunking"})
+RESERVE = 25
+
+# How many experiments the scheduled job runs: one group per week, one digit per
+# day from Monday to Friday. Drawn at random once and then fixed, never leaving
+# so many days without a run that GitHub drops the cached corpora.
+FIRST_DAY = date(2026, 12, 21)
+LAST_DAY = date(2027, 12, 31)
+_WEEKS = """
+    11010 01101 21012 10010 01001 02112 00220 11111 01001 01212 00111 10001 21101
+    12111 10112 01002 20100 12002 12210 01212 02011 01002 10120 11001 02110 01200
+    20211 00100 10011 11001 01001 01001 00110 21211 11120 12212 00201 10102 11011
+    12001 02110 01002 10010 11012 20111 11100 10001 01101 20100 10102 01102 00220
+    11011 12001
+""".split()
 
 
 @dataclass(frozen=True)
@@ -237,13 +252,12 @@ def records() -> list[dict]:
 def quota(day: date) -> int:
     """How many experiments the schedule runs on a day: none, one or two.
 
-    Drawn from the date, so every attempt on the same day gets the same answer.
-    Weekends are always zero.
+    Read from a fixed table, so every attempt on the same day gets the same
+    answer. Weekends are always zero.
     """
-    if day.weekday() >= 5 or day > LAST_DAY:
+    if not FIRST_DAY <= day <= LAST_DAY or day.weekday() >= 5:
         return 0
-    draw = random.Random(f"rag-ablations {day.isoformat()}").random()
-    return 0 if draw < 0.35 else 1 if draw < 0.75 else 2
+    return int(_WEEKS[(day - FIRST_DAY).days // 7][day.weekday()])
 
 
 def due(day: date) -> int:
@@ -252,17 +266,26 @@ def due(day: date) -> int:
     return max(quota(day) - done, 0)
 
 
-def pick(day: date, skip: Collection[str] = ()) -> Experiment | None:
+def pick(day: date, skip: Collection[str] = (), *, quick: bool = False) -> Experiment | None:
     """An experiment with no result yet, or None when the plan is finished.
 
     Drawn at random rather than taken from the front, so one experiment that
     cannot run (a model that has been withdrawn, say) does not stand in front
     of all the others for ever.
+
+    ``quick`` asks for one without a model, for a day on which a model has
+    already failed or the time is short. Otherwise the last RESERVE of those are
+    left alone while there is anything else to run.
     """
     done = {path.stem for path in ablations_dir().glob("*.json")}
     open_ = [e for e in plan() if e.id not in done and e.id not in skip]
     if not open_:
         return None
+    without_model = [e for e in open_ if e.family in QUICK]
+    if quick:
+        open_ = without_model or open_
+    elif len(without_model) <= RESERVE:
+        open_ = [e for e in open_ if e.family not in QUICK] or open_
     return random.Random(f"{day.isoformat()} {len(done)}").choice(open_)
 
 
@@ -455,6 +478,7 @@ def main(argv: list[str] | None = None) -> int:
     commands.add_parser("due", help="how many the schedule still has to run today")
     choose = commands.add_parser("pick", help="the id of an experiment with no result yet")
     choose.add_argument("--skip", default="", help="space-separated ids to leave out")
+    choose.add_argument("--quick", action="store_true", help="one that needs no model")
     execute = commands.add_parser("run", help="run one experiment and store its result")
     execute.add_argument("id")
     execute.add_argument("--message", type=Path, help="also write a commit message here")
@@ -470,7 +494,7 @@ def main(argv: list[str] | None = None) -> int:
     elif args.command == "due":
         print(due(today))
     elif args.command == "pick":
-        choice = pick(today, args.skip.split())
+        choice = pick(today, args.skip.split(), quick=args.quick)
         print(choice.id if choice else "")
     else:
         experiment = next((e for e in plan() if e.id == args.id), None)

@@ -46,7 +46,9 @@ jobs:
       - name: How many are due today
         id: due
         run: |
-          pip install -q -c .github/ablation-pins.txt -e .
+          pip install -q --no-deps -r .github/ablation-build-pins.txt
+          pip install -q -c .github/ablation-pins.txt --no-build-isolation -e .
+          echo "day=$(date -u +%F)" >> "$GITHUB_OUTPUT"
           count=$(python -m rag_ablations.ablation due)
           echo "count=$count" | tee -a "$GITHUB_OUTPUT"
 
@@ -56,11 +58,11 @@ jobs:
         if: steps.due.outputs.count != '0'
         run: |
           pip install -q --no-deps -r .github/ablation-pins.txt --extra-index-url https://download.pytorch.org/whl/cpu
-          pip install -q --no-deps -e .
 
+      # On every run, work or not: GitHub drops a cache nobody has read for a
+      # week, and the corpora come from a single university server.
       - name: Restore the corpora
         id: corpora
-        if: steps.due.outputs.count != '0'
         uses: actions/cache@v6
         with:
           key: corpora-v1
@@ -88,29 +90,40 @@ jobs:
       - name: Run and commit
         if: steps.due.outputs.count != '0'
         env:
+          DAY: ${{ steps.due.outputs.day }}
           TODO: ${{ steps.due.outputs.count }}
         run: |
           git config user.name "Muhammad Zuhaib Zahid"
           git config user.email "288755265+muhzuhaib@users.noreply.github.com"
           message="$RUNNER_TEMP/message.txt"
           tried=""
+          failed=""
           while [ "$TODO" -gt 0 ]; do
-            if [ "$(wc -w <<< "$tried")" -ge 4 ]; then
+            if [ "$(wc -w <<< "$tried")" -ge 6 ]; then
               echo "::error::tried$tried with $TODO still to run"
               exit 1
             fi
-            id=$(python -m rag_ablations.ablation pick --skip "$tried")
+            # An experiment with a model can take two hours. After one has failed,
+            # or when it might not finish today, take one that needs no model.
+            quick=""
+            if [ -n "$failed" ] || [ "$(date -u +%-H)" -ge 20 ]; then
+              quick="--quick"
+            fi
+            id=$(python -m rag_ablations.ablation pick --skip "$tried" $quick)
             if [ -z "$id" ]; then
               echo "every experiment has a result"
               exit 0
             fi
             tried="$tried $id"
-            if ! timeout 80m python -m rag_ablations.ablation run "$id" --message "$message"; then
+            # Nothing is written until an experiment has finished, so one that
+            # is stopped leaves nothing behind.
+            if ! timeout 150m python -m rag_ablations.ablation run "$id" --message "$message"; then
               echo "::warning::$id did not finish"
+              failed=yes
               continue
             fi
-            if [ "$(date -u +%u)" -gt 5 ]; then
-              echo "the week ended while $id was running"
+            if [ "$(date -u +%F)" != "$DAY" ]; then
+              echo "$DAY ended while $id was running"
               exit 0
             fi
             git add results/ablations docs/ablations.md
