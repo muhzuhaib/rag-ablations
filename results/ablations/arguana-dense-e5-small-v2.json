@@ -1,0 +1,39 @@
+{
+  "id": "arguana-dense-e5-small-v2",
+  "date": "2026-12-30",
+  "family": "dense",
+  "dataset": "arguana",
+  "documents": 8674,
+  "queries": 1406,
+  "name": "Dense e5-small-v2",
+  "baseline": {
+    "name": "BM25 k1=1.2 b=0.75, stemmed",
+    "ndcg@10": 0.4839031814702129,
+    "recall@100": 0.9601706970128022,
+    "index_seconds": 1.78,
+    "ms_per_query": 1.45
+  },
+  "variant": {
+    "ndcg@10": 0.41890568070474293,
+    "recall@100": 0.9238975817923186,
+    "index_seconds": 519.08,
+    "ms_per_query": 112.5
+  },
+  "delta": -0.06499750076546999,
+  "ci95": [
+    -0.08376371882041687,
+    -0.04615982427562408
+  ],
+  "verdict": "worse",
+  "improved": 371,
+  "hurt": 547,
+  "environment": {
+    "python": "3.13.18",
+    "platform": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.39",
+    "numpy": "2.5.5",
+    "snowballstemmer": "3.2.1",
+    "sentence-transformers": "6.3.0",
+    "transformers": "5.27.1",
+    "torch": "2.16.0+cpu"
+  }
+}

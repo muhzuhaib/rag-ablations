@@ -11,7 +11,7 @@ difference (paired bootstrap, 10,000 resamples) excludes zero. With this many co
 about one row in twenty would cross that line by chance, so a single surprising row is a
 question and a pattern across corpora is an answer.
 
-**4 of 257 experiments measured:** 2 better, 2 worse, 0 with no clear difference.
+**5 of 257 experiments measured:** 2 better, 3 worse, 0 with no clear difference.
 
 ## BM25 parameters
 
@@ -28,6 +28,14 @@ question and a pattern across corpora is an answer.
 | Corpus | Variant | nDCG@10 | Baseline | Difference | 95% interval | Recall@100 | ms/query | Verdict |
 |---|---|---:|---:|---:|---|---:|---:|---|
 | SciFact | BM25, 64-word windows, 16 overlap | 0.6523 | 0.6862 | -0.0339 | -0.0549 to -0.0135 | 0.9059 | 0.3 | worse |
+
+## Dense encoders
+
+1 of 45 measured: 0 better, 1 worse, 0 with no clear difference.
+
+| Corpus | Variant | nDCG@10 | Baseline | Difference | 95% interval | Recall@100 | ms/query | Verdict |
+|---|---|---:|---:|---:|---|---:|---:|---|
+| ArguAna | Dense e5-small-v2 | 0.4189 | 0.4839 | -0.0650 | -0.0838 to -0.0462 | 0.9239 | 112.5 | worse |
 
 ## Hybrid fusion
 
