@@ -1,0 +1,39 @@
+{
+  "id": "arguana-hybrid-rrf-100",
+  "date": "2027-01-01",
+  "family": "hybrid",
+  "dataset": "arguana",
+  "documents": 8674,
+  "queries": 1406,
+  "name": "BM25 + all-MiniLM-L6-v2, RRF k=100",
+  "baseline": {
+    "name": "BM25 k1=1.2 b=0.75, stemmed",
+    "ndcg@10": 0.4839031814702129,
+    "recall@100": 0.9601706970128022,
+    "index_seconds": 1.81,
+    "ms_per_query": 1.47
+  },
+  "variant": {
+    "ndcg@10": 0.5344955885406004,
+    "recall@100": 0.9836415362731152,
+    "index_seconds": 212.52,
+    "ms_per_query": 71.29
+  },
+  "delta": 0.05059240707038748,
+  "ci95": [
+    0.03954648353762944,
+    0.061680073003282876
+  ],
+  "verdict": "better",
+  "improved": 491,
+  "hurt": 234,
+  "environment": {
+    "python": "3.13.18",
+    "platform": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.39",
+    "numpy": "2.5.5",
+    "snowballstemmer": "3.2.1",
+    "sentence-transformers": "6.3.0",
+    "transformers": "5.27.1",
+    "torch": "2.16.0+cpu"
+  }
+}

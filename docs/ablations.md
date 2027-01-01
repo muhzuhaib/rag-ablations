@@ -11,7 +11,7 @@ difference (paired bootstrap, 10,000 resamples) excludes zero. With this many co
 about one row in twenty would cross that line by chance, so a single surprising row is a
 question and a pattern across corpora is an answer.
 
-**5 of 257 experiments measured:** 2 better, 3 worse, 0 with no clear difference.
+**6 of 257 experiments measured:** 3 better, 3 worse, 0 with no clear difference.
 
 ## BM25 parameters
 
@@ -39,9 +39,10 @@ question and a pattern across corpora is an answer.
 
 ## Hybrid fusion
 
-2 of 30 measured: 2 better, 0 worse, 0 with no clear difference.
+3 of 30 measured: 3 better, 0 worse, 0 with no clear difference.
 
 | Corpus | Variant | nDCG@10 | Baseline | Difference | 95% interval | Recall@100 | ms/query | Verdict |
 |---|---|---:|---:|---:|---|---:|---:|---|
+| ArguAna | BM25 + all-MiniLM-L6-v2, RRF k=100 | 0.5345 | 0.4839 | +0.0506 | +0.0395 to +0.0617 | 0.9836 | 71.3 | better |
 | NFCorpus | BM25 + all-MiniLM-L6-v2, RRF k=30 | 0.3536 | 0.3219 | +0.0317 | +0.0188 to +0.0450 | 0.3213 | 18.9 | better |
 | NFCorpus | BM25 + e5-small-v2, RRF k=60 | 0.3500 | 0.3219 | +0.0281 | +0.0162 to +0.0404 | 0.3067 | 40.6 | better |
